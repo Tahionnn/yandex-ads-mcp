@@ -12,25 +12,27 @@
 ## Запуск локально
 
 - Как поднять: сервер stdio, его запускает ассистент по конфигу `mcpServers` (README «Быстрый старт»).
-  Проверка импорта руками: `YD_OAUTH_TOKEN=x venv/bin/python -c "import server"`.
-- Зависимости/окружение: `python3 -m venv venv && source venv/bin/activate && pip install -r requirements.txt`;
-  в репозитории venv уже есть (`venv/`, gitignored). Интерпретатор — `python3` (≥ 3.10).
-- Тесты: `venv/bin/python test_safety.py` — офлайн, без токенов и сети; сейчас 111 проверок зелёные.
+  Запуск руками: `YD_OAUTH_TOKEN=x uv run yandex-ads-mcp` (ждёт JSON-RPC на stdin).
+- Зависимости/окружение: `uv sync` (создаёт `.venv/`, gitignored; лок — `uv.lock`, менять через
+  `uv add`/`uv lock`, не руками). Python ≥ 3.10, uv сам подберёт интерпретатор.
+- Тесты: `uv run python tests/test_safety.py` — офлайн, без токенов и сети; сейчас 111 проверок зелёные.
+- Docker: `docker build -t yandex-ads-mcp .`, запуск — `docker run -i --rm --env-file .env yandex-ads-mcp`
+  (нужен `-i`: сервер общается по stdio).
 
 ## Деплой
 
 Сервиса и Portainer-стека нет: пакет запускается локально ассистентом. «Деплой» = релиз:
 
 - Триггер: коммит в `master` с версией в скобках в сообщении.
-- Пайплайн: GitHub Actions `test.yml` (push/PR в `master`) гоняет `test_safety.py`; `markdownlint.yml` — линт Markdown.
-- Что обновить при релизе: `pyproject.toml` (version), `CHANGELOG.md` (запись с датой), счётчик инструментов в README и docstring `server.py`.
+- Пайплайн: GitHub Actions `test.yml` (push/PR в `master`) гоняет `tests/test_safety.py` через uv; `markdownlint.yml` — линт Markdown.
+- Что обновить при релизе: `pyproject.toml` (version), `CHANGELOG.md` (запись с датой), счётчик инструментов в README и docstring `src/yandex_ads_mcp/server.py`.
 - Как проверить, что доехало: зелёный workflow на `master`; у пользователей — `git pull` и перезапуск ассистента.
 - Как откатить: обычный `git revert`, пользователи подтягивают.
 
 ## Секреты и переменные окружения
 
 - Где хранятся: локально `.env` (gitignored); у пользователей — блок `env` в конфиге ассистента. Полный список — README «Переменные окружения».
-- Что нужно, чтобы добавить новую переменную: чтение в `server.py` через `os.environ`/`_env_bool`, строка в таблице README, строка в `.env.example`.
+- Что нужно, чтобы добавить новую переменную: чтение в `src/yandex_ads_mcp/server.py` через `os.environ`/`_env_bool`, строка в таблице README, строка в `.env.example`.
 - Что НЕ задавать вручную: IAM-токен для Wordstat — обменивается автоматически из OAuth или `YC_API_KEY`, TTL из `expiresAt`.
 
 Секреты в этот файл не копировать (см. INV-001) — только имена и место хранения.

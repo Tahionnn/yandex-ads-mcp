@@ -86,9 +86,9 @@ def _log_body(prefix, *args):
 
 
 # ── Extra modules ──────────────────────────────────────────────────────
-from tools_metrika import METRIKA_TOOLS, register_metrika_handlers
-from tools_audience import AUDIENCE_TOOLS, register_audience_handlers
-from tools_direct_extra import (
+from yandex_ads_mcp.tools_metrika import METRIKA_TOOLS, register_metrika_handlers
+from yandex_ads_mcp.tools_audience import AUDIENCE_TOOLS, register_audience_handlers
+from yandex_ads_mcp.tools_direct_extra import (
     EXTRA_DIRECT_TOOLS,
     register_extra_direct_handlers,
     client_login_var,

@@ -16,14 +16,14 @@
 
 ## Ключевые компоненты
 
-- `server.py` — конфиг из env (`_env_bool`, карта токенов `YD_DIRECT_TOKENS`), защитная обвязка
+- `src/yandex_ads_mcp/server.py` — конфиг из env (`_env_bool`, карта токенов `YD_DIRECT_TOKENS`), защитная обвязка
   (read-only, confirm, `YD_ALLOWED_LOGINS`, `client_login` через `contextvars`, retry/backoff,
   учёт очков `Units`), инструменты Директа и Wordstat, регистрация модулей, точка входа `main_sync`.
-- `tools_direct_extra.py` — дополнительные инструменты Директа (ключевые фразы, ретаргетинг,
+- `src/yandex_ads_mcp/tools_direct_extra.py` — дополнительные инструменты Директа (ключевые фразы, ретаргетинг,
   аудитории и пр.) и `annotate_partial()` — разбор per-item ошибок в `_partial_success`.
-- `tools_metrika.py` — инструменты Метрики (`METRIKA_TOOLS`, `register_metrika_handlers`).
-- `tools_audience.py` — инструменты Аудиторий (`AUDIENCE_TOOLS`, `register_audience_handlers`).
-- `test_safety.py` — офлайн-проверка классификации инструментов и защитных режимов.
+- `src/yandex_ads_mcp/tools_metrika.py` — инструменты Метрики (`METRIKA_TOOLS`, `register_metrika_handlers`).
+- `src/yandex_ads_mcp/tools_audience.py` — инструменты Аудиторий (`AUDIENCE_TOOLS`, `register_audience_handlers`).
+- `tests/test_safety.py` — офлайн-проверка классификации инструментов и защитных режимов.
 - Project-local skills source: `.agents/skills/<name>/SKILL.md`.
 - Platform skill mirrors: `.claude/skills/`, `.codex/skills/`, `.cursor/skills/`.
 
@@ -39,8 +39,10 @@
 
 ## Технологии и зависимости
 
-Python ≥ 3.10, `mcp>=1.0,<2`, `httpx`. Сборка — setuptools, консольный скрипт `yandex-ads-mcp`.
-CI — GitHub Actions: `test.yml` (push/PR в `master`), `markdownlint.yml`.
+Python ≥ 3.10, `mcp>=1.0,<2`, `httpx`. Менеджер пакетов и сборка — uv (`uv.lock`, `uv_build`),
+src-layout, консольный скрипт `yandex-ads-mcp`. Dockerfile — multi-stage, только venv в финальном
+образе, `ENTRYPOINT yandex-ads-mcp` (stdio, порты не нужны).
+CI — GitHub Actions: `test.yml` (push/PR в `master`, uv), `markdownlint.yml`.
 
 ## Нефункциональные требования и ограничения
 

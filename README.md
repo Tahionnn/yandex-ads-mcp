@@ -17,12 +17,12 @@ MCP-сервер для управления рекламой в **Яндекс 
 
 ### 1. Установка
 
+Нужен [uv](https://docs.astral.sh/uv/getting-started/installation/):
+
 ```bash
 git clone https://github.com/Yurich-ru/yandex-ads-mcp.git
 cd yandex-ads-mcp
-python3 -m venv venv
-source venv/bin/activate
-pip install -r requirements.txt
+uv sync
 ```
 
 ### 2. Настройка токенов
@@ -41,8 +41,8 @@ cp .env.example .env
 {
   "yandex-ads": {
     "type": "stdio",
-    "command": "/path/to/yandex-ads-mcp/venv/bin/python",
-    "args": ["/path/to/yandex-ads-mcp/server.py"],
+    "command": "uv",
+    "args": ["run", "--project", "/path/to/yandex-ads-mcp", "yandex-ads-mcp"],
     "env": {
       "YD_OAUTH_TOKEN": "YOUR_TOKEN",
       "YC_FOLDER_ID": "YOUR_FOLDER_ID"
@@ -52,6 +52,27 @@ cp .env.example .env
 ```
 
 Перезапустите Claude Code.
+
+### Запуск в Docker (по желанию)
+
+```bash
+docker build -t yandex-ads-mcp .
+```
+
+Сервер общается по stdio, поэтому контейнер запускается с `-i`, а токены передаются из `.env`:
+
+```json
+{
+  "yandex-ads": {
+    "type": "stdio",
+    "command": "docker",
+    "args": ["run", "-i", "--rm", "--env-file", "/path/to/yandex-ads-mcp/.env", "yandex-ads-mcp"]
+  }
+}
+```
+
+В `.env` для Docker значения пишите без кавычек. Файл лога (`YD_LOG_FILE`) внутри контейнера
+пропадёт вместе с ним — по умолчанию логи идут в stderr.
 
 ---
 
@@ -161,7 +182,7 @@ YD_CONFIRM=true        # для интерактивного подтвержд�
 YD_ALLOWED_LOGINS=client1,client2   # для агентского аккаунта
 ```
 
-Офлайн-проверка защитной обвязки (без сети и токенов): `python3 test_safety.py`.
+Офлайн-проверка защитной обвязки (без сети и токенов): `uv run python tests/test_safety.py`.
 
 ---
 

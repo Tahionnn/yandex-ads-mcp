@@ -1,5 +1,17 @@
 # Changelog
 
+## Не выпущено
+
+### Сборка и структура проекта
+
+- Пакетный менеджер — uv: `uv.lock`, сборщик `uv_build`; `requirements.txt` удалён. Прежний
+  `build-backend` в `pyproject.toml` указывал на несуществующий модуль — `pip install .` не работал.
+- Код перенесён в пакет `src/yandex_ads_mcp/`, тесты — в `tests/`.
+- **Изменился запуск.** Вместо `python /path/to/server.py` в конфиге ассистента:
+  `"command": "uv", "args": ["run", "--project", "/path/to/yandex-ads-mcp", "yandex-ads-mcp"]`.
+- Добавлены `Dockerfile` (stdio-сервер, только venv в финальном образе, не root) и `.dockerignore`.
+- CI ставит зависимости через uv.
+
 ## 1.3.0 — 2026-09-14
 
 Внешний вклад: [@sev222](https://github.com/sev222), PR [#2](https://github.com/Yurich-ru/yandex-ads-mcp/pull/2). Спасибо!

@@ -13,11 +13,12 @@
 - **Как используется:** подключается как stdio MCP-сервер в конфиг ассистента (`mcpServers`);
   один процесс — один набор токенов из переменных окружения. Несколько кабинетов Директа —
   аргументом `client_login` (агентский `Client-Login` или свой токен из `YD_DIRECT_TOKENS`).
-- **Контекст и ограничения:** Python ≥ 3.10, зависимости только `mcp<2` и `httpx`. Код —
-  `server.py` (конфиг, защитная обвязка, инструменты Директа и Wordstat, точка входа) плюс модули
-  `tools_metrika.py`, `tools_audience.py`, `tools_direct_extra.py`. Внешние API: Direct v5,
-  Metrika, Audience, Yandex Cloud Search API (Wordstat) и IAM. Единственный автотест —
-  офлайн `test_safety.py`, CI гоняет его на push/PR в `master`. Есть внешние контрибьюторы.
+- **Контекст и ограничения:** Python ≥ 3.10, менеджер пакетов — uv (`uv.lock`), зависимости только
+  `mcp<2` и `httpx`. Код — пакет `src/yandex_ads_mcp/`: `server.py` (конфиг, защитная обвязка,
+  инструменты Директа и Wordstat, точка входа) и модули `tools_metrika.py`, `tools_audience.py`,
+  `tools_direct_extra.py`. Внешние API: Direct v5, Metrika, Audience, Yandex Cloud Search API
+  (Wordstat) и IAM. Единственный автотест — офлайн `tests/test_safety.py`, CI гоняет его на
+  push/PR в `master`. Есть внешние контрибьюторы.
 
 ## Правила проекта
 
@@ -28,13 +29,13 @@
 - **Релиз = три места:** версия в `pyproject.toml`, запись с датой в `CHANGELOG.md`, версия
   в скобках в сообщении коммита («… (1.2.0)»). Основная ветка — `master`, не `main`.
 - **Новый инструмент:** добавить в таблицу «Возможности» и в «Полный список инструментов»
-  README, поправить счётчик в docstring `server.py`; убедиться, что классификация
-  mutating/read-only и Direct/не-Direct корректна — это проверяет `test_safety.py`.
+  README, поправить счётчик в docstring `src/yandex_ads_mcp/server.py`; убедиться, что классификация
+  mutating/read-only и Direct/не-Direct корректна — это проверяет `tests/test_safety.py`.
 - **Новая переменная окружения:** строка в таблице README «Переменные окружения»
   и в `.env.example`.
 - **Логи:** токены не логируются никогда; тела запросов — только при `YD_LOG_BODIES=true`;
   файл лога — только при заданном `YD_LOG_FILE`.
-- **Перед коммитом:** `python3 test_safety.py` зелёный (офлайн, токены не нужны).
+- **Перед коммитом:** `uv run python tests/test_safety.py` зелёный (офлайн, токены не нужны).
 
 ## Принципы работы агента
 

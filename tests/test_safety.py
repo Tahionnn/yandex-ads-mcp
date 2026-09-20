@@ -8,7 +8,7 @@ No network and no credentials required. Verifies:
   - partial-success annotation of Direct responses
   - tool schemas expose client_login (and confirm when YD_CONFIRM=on)
 
-Run: python3 test_safety.py
+Run: uv run python tests/test_safety.py
 """
 import os
 import sys
@@ -23,8 +23,8 @@ os.environ.pop("YD_AUDIENCE_TOKEN", None)
 # Extra Direct cabinets: one valid entry, one malformed (must be skipped).
 os.environ["YD_DIRECT_TOKENS"] = "e-2:tok-two, broken-entry ,:no-login"
 
-import server  # noqa: E402
-from tools_direct_extra import annotate_partial  # noqa: E402
+from yandex_ads_mcp import server  # noqa: E402
+from yandex_ads_mcp.tools_direct_extra import annotate_partial  # noqa: E402
 
 failures = []
 
@@ -81,7 +81,7 @@ check("METRIKA_TOKEN falls back to TOKEN", server.METRIKA_TOKEN == server.TOKEN)
 check("AUDIENCE_TOKEN falls back to TOKEN", server.AUDIENCE_TOKEN == server.TOKEN)
 
 print("== per-login Direct tokens (YD_DIRECT_TOKENS) ==")
-from tools_direct_extra import client_login_var, resolve_direct_auth  # noqa: E402
+from yandex_ads_mcp.tools_direct_extra import client_login_var, resolve_direct_auth  # noqa: E402
 check("token map parsed, malformed entries skipped", server.DIRECT_TOKENS == {"e-2": "tok-two"})
 check("no login -> default token, no Client-Login",
       resolve_direct_auth(server.TOKEN, "") == (server.TOKEN, ""))
@@ -326,7 +326,7 @@ finally:
     server._api501 = original_api501
 
 print("== IAM expiresAt parsing ==")
-from tools_direct_extra import iam_expiry  # noqa: E402
+from yandex_ads_mcp.tools_direct_extra import iam_expiry  # noqa: E402
 # 2026-05-30T13:00:00Z == epoch 1780146000
 exp = iam_expiry({"expiresAt": "2026-05-30T13:00:00Z"}, now=0)
 check("parses ISO Z to epoch (minus 60s safety)", abs(exp - (1780146000 - 60)) < 2)
