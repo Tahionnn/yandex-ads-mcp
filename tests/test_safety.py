@@ -360,7 +360,61 @@ try:
         check("ad images add rejects a directory", add_error({"name": "x", "file_path": tmp}))
         check("ad images add rejects file_path together with image_data",
               add_error({"name": "x", "file_path": png_path, "image_data": "QUJD"}))
-        check("ad images add rejects an image without file_path or image_data", add_error({"name": "x"}))
+        check("ad images add rejects url together with file_path",
+              add_error({"name": "x", "file_path": png_path, "url": "https://93.184.216.34/a.png"}))
+        check("ad images add rejects an image without file_path, url or image_data", add_error({"name": "x"}))
+
+    import httpx
+    requested = []
+
+    def fake_web(request):
+        requested.append(str(request.url))
+        path = request.url.path
+        if path == "/a.png":
+            return httpx.Response(200, content=png)
+        if path == "/redirect":
+            return httpx.Response(302, headers={"location": "/a.png"})
+        if path == "/to-private":
+            return httpx.Response(302, headers={"location": "http://169.254.169.254/latest"})
+        if path == "/loop":
+            return httpx.Response(302, headers={"location": "/loop"})
+        if path == "/page":
+            return httpx.Response(200, content=b"<html>not an image</html>")
+        if path == "/big":
+            return httpx.Response(200, content=b"\x89PNG\r\n\x1a\n" + b"\0" * server._IMAGE_MAX_BYTES)
+        return httpx.Response(404)
+
+    async def add_by_url(url):
+        async with httpx.AsyncClient(transport=httpx.MockTransport(fake_web)) as c:
+            return await server._handle_ad_images_add(c, {"images": [{"name": "u", "url": url}]})
+
+    def url_rejected(url, expect_no_request=False):
+        requested.clear()
+        calls_before = len(captured_api_calls)
+        try:
+            asyncio.run(add_by_url(url))
+        except ValueError:
+            return len(captured_api_calls) == calls_before and (not expect_no_request or not requested)
+        return False
+
+    asyncio.run(add_by_url("https://93.184.216.34/a.png"))
+    check("ad images add downloads url and sends base64",
+          captured_api_calls[-1][2]["AdImages"] == [{"ImageData": base64.b64encode(png).decode(), "Name": "u"}])
+    asyncio.run(add_by_url("http://93.184.216.34/redirect"))
+    check("ad images add follows a redirect to a public host",
+          captured_api_calls[-1][2]["AdImages"][0]["ImageData"] == base64.b64encode(png).decode())
+    for bad in ("http://127.0.0.1/a.png", "http://10.0.0.5/a.png", "http://192.168.1.1/a.png",
+                "http://169.254.169.254/a.png", "http://localhost/a.png", "http://[::1]/a.png",
+                "http://[::ffff:127.0.0.1]/a.png"):
+        check(f"ad images add refuses {bad} without a request", url_rejected(bad, expect_no_request=True))
+    check("ad images add refuses a redirect to a private address",
+          url_rejected("https://93.184.216.34/to-private") and all("169.254" not in u for u in requested))
+    check("ad images add refuses a redirect loop", url_rejected("https://93.184.216.34/loop"))
+    check("ad images add refuses file:// url", url_rejected("file:///etc/passwd", expect_no_request=True))
+    check("ad images add refuses ftp:// url", url_rejected("ftp://93.184.216.34/a.png", expect_no_request=True))
+    check("ad images add refuses a non-image download", url_rejected("https://93.184.216.34/page"))
+    check("ad images add refuses a download over 10 MB", url_rejected("https://93.184.216.34/big"))
+    check("ad images add refuses HTTP 404", url_rejected("https://93.184.216.34/missing.png"))
 finally:
     server._api = original_api
     server._api501 = original_api501

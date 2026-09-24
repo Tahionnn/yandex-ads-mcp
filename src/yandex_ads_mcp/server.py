@@ -9,8 +9,10 @@ import os
 import sys
 import json
 import base64
+import ipaddress
 import asyncio
 import logging
+from urllib.parse import urljoin, urlsplit
 
 import httpx
 from mcp.server import Server
@@ -1004,8 +1006,9 @@ TOOLS = [
     # ── Medium priority: AdImages ──────────────────────────────────────
     Tool(
         name="yd_ad_images_add",
-        description="Upload ad images from a local file (file_path, preferred: fast, the server "
-                    "encodes it) or base64 (image_data). Max 100 per request (recommended <=3).",
+        description="Upload ad images from a local file (file_path) or a public link (url) - fast, "
+                    "the server encodes it - or from base64 (image_data). Max 100 per request "
+                    "(recommended <=3).",
         inputSchema={
             "type": "object",
             "properties": {
@@ -1021,11 +1024,16 @@ TOOLS = [
                                                "running the server. Preferred over image_data: the model "
                                                "passes only the path instead of generating base64.",
                             },
+                            "url": {
+                                "type": "string",
+                                "description": "Public http(s) link to a JPG/PNG/GIF (max 10 MB); the "
+                                               "server downloads it. Private/local addresses are refused.",
+                            },
                             "image_data": {
                                 "type": "string",
                                 "description": "Base64-encoded image data. Slow for the model to produce; "
-                                               "use file_path when possible. Exactly one of file_path / "
-                                               "image_data.",
+                                               "use file_path or url when possible. Exactly one of "
+                                               "file_path / url / image_data.",
                             },
                         },
                         "required": ["name"],
@@ -2093,30 +2101,78 @@ async def _handle_retargeting_lists_delete(client, args):
 # ── AdImages ──────────────────────────────────────────────────────────
 
 _IMAGE_MAX_BYTES = 10 * 1024 * 1024  # Direct limit for TEXT_AD images
+_IMAGE_MAX_REDIRECTS = 3
 _IMAGE_MAGIC = (b"\xff\xd8\xff", b"\x89PNG\r\n\x1a\n", b"GIF87a", b"GIF89a")  # JPEG, PNG, GIF
 
 
+def _encode_image(raw: bytes, source: str) -> str:
+    """Check a JPG/PNG/GIF by signature (not extension / content type) and return base64."""
+    if not raw.startswith(_IMAGE_MAGIC):
+        raise ValueError(f"{source} is not a JPG/PNG/GIF image")
+    return base64.b64encode(raw).decode("ascii")
+
+
 def _read_image_b64(path: str) -> str:
-    """Read a JPG/PNG/GIF file and return base64 (checked by signature, not extension)."""
     if not os.path.isfile(path):
         raise ValueError(f"file_path is not a file: {path}")
     size = os.path.getsize(path)
     if size > _IMAGE_MAX_BYTES:
         raise ValueError(f"Image {path} is {size} bytes; Direct accepts at most {_IMAGE_MAX_BYTES}")
     with open(path, "rb") as f:
-        raw = f.read()
-    if not raw.startswith(_IMAGE_MAGIC):
-        raise ValueError(f"{path} is not a JPG/PNG/GIF image")
-    return base64.b64encode(raw).decode("ascii")
+        return _encode_image(f.read(), path)
+
+
+async def _ensure_public_host(host: str):
+    """Refuse hosts that resolve to loopback/private/link-local addresses (SSRF guard)."""
+    try:
+        infos = await asyncio.get_running_loop().getaddrinfo(host, None)
+    except OSError as e:
+        raise ValueError(f"Cannot resolve host {host}: {e}")
+    for info in infos:
+        ip = ipaddress.ip_address(info[4][0].split("%")[0])
+        if ip.version == 6 and ip.ipv4_mapped:
+            ip = ip.ipv4_mapped
+        if not ip.is_global:
+            raise ValueError(f"Host {host} resolves to a non-public address; refusing to fetch")
+
+
+async def _fetch_image_b64(client: httpx.AsyncClient, url: str) -> str:
+    """Download a JPG/PNG/GIF over http(s) and return base64.
+
+    Public hosts only, redirects are followed manually so every hop is checked, body is
+    capped at _IMAGE_MAX_BYTES.
+    """
+    for _ in range(_IMAGE_MAX_REDIRECTS + 1):
+        parts = urlsplit(url)
+        if parts.scheme not in ("http", "https") or not parts.hostname:
+            raise ValueError(f"url must be an absolute http(s) link: {url}")
+        await _ensure_public_host(parts.hostname)
+        async with client.stream("GET", url, timeout=30, follow_redirects=False) as resp:
+            if resp.is_redirect and (location := resp.headers.get("location")):
+                url = urljoin(url, location)
+                continue
+            if resp.status_code != 200:
+                raise ValueError(f"Download of {url} failed: HTTP {resp.status_code}")
+            raw = bytearray()
+            async for chunk in resp.aiter_bytes():
+                raw += chunk
+                if len(raw) > _IMAGE_MAX_BYTES:
+                    raise ValueError(f"Image {url} is larger than {_IMAGE_MAX_BYTES} bytes")
+            return _encode_image(bytes(raw), url)
+    raise ValueError(f"Too many redirects while downloading {url}")
 
 
 async def _handle_ad_images_add(client, args):
     images = []
     for img in args["images"]:
-        path, data = img.get("file_path"), img.get("image_data")
-        if bool(path) == bool(data):
-            raise ValueError(f"Image '{img['name']}': pass exactly one of file_path / image_data")
-        images.append({"ImageData": _read_image_b64(path) if path else data, "Name": img["name"]})
+        path, url, data = img.get("file_path"), img.get("url"), img.get("image_data")
+        if sum(map(bool, (path, url, data))) != 1:
+            raise ValueError(f"Image '{img['name']}': pass exactly one of file_path / url / image_data")
+        if path:
+            data = _read_image_b64(path)
+        elif url:
+            data = await _fetch_image_b64(client, url)
+        images.append({"ImageData": data, "Name": img["name"]})
     data = await _api(client, "adimages", "add", {"AdImages": images})
     return _result(data.get("result", data))
 
