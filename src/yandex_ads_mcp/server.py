@@ -8,6 +8,7 @@ See README.md for setup instructions.
 import os
 import sys
 import json
+import base64
 import asyncio
 import logging
 
@@ -1003,7 +1004,8 @@ TOOLS = [
     # ── Medium priority: AdImages ──────────────────────────────────────
     Tool(
         name="yd_ad_images_add",
-        description="Upload ad images (base64-encoded). Max 100 per request (recommended <=3).",
+        description="Upload ad images from a local file (file_path, preferred: fast, the server "
+                    "encodes it) or base64 (image_data). Max 100 per request (recommended <=3).",
         inputSchema={
             "type": "object",
             "properties": {
@@ -1013,9 +1015,20 @@ TOOLS = [
                         "type": "object",
                         "properties": {
                             "name": {"type": "string", "description": "Image name (max 255 chars)"},
-                            "image_data": {"type": "string", "description": "Base64-encoded image data"},
+                            "file_path": {
+                                "type": "string",
+                                "description": "Path to a JPG/PNG/GIF file (max 10 MB) on the machine "
+                                               "running the server. Preferred over image_data: the model "
+                                               "passes only the path instead of generating base64.",
+                            },
+                            "image_data": {
+                                "type": "string",
+                                "description": "Base64-encoded image data. Slow for the model to produce; "
+                                               "use file_path when possible. Exactly one of file_path / "
+                                               "image_data.",
+                            },
                         },
-                        "required": ["name", "image_data"],
+                        "required": ["name"],
                     },
                 },
             },
@@ -2079,8 +2092,31 @@ async def _handle_retargeting_lists_delete(client, args):
 
 # ── AdImages ──────────────────────────────────────────────────────────
 
+_IMAGE_MAX_BYTES = 10 * 1024 * 1024  # Direct limit for TEXT_AD images
+_IMAGE_MAGIC = (b"\xff\xd8\xff", b"\x89PNG\r\n\x1a\n", b"GIF87a", b"GIF89a")  # JPEG, PNG, GIF
+
+
+def _read_image_b64(path: str) -> str:
+    """Read a JPG/PNG/GIF file and return base64 (checked by signature, not extension)."""
+    if not os.path.isfile(path):
+        raise ValueError(f"file_path is not a file: {path}")
+    size = os.path.getsize(path)
+    if size > _IMAGE_MAX_BYTES:
+        raise ValueError(f"Image {path} is {size} bytes; Direct accepts at most {_IMAGE_MAX_BYTES}")
+    with open(path, "rb") as f:
+        raw = f.read()
+    if not raw.startswith(_IMAGE_MAGIC):
+        raise ValueError(f"{path} is not a JPG/PNG/GIF image")
+    return base64.b64encode(raw).decode("ascii")
+
+
 async def _handle_ad_images_add(client, args):
-    images = [{"ImageData": img["image_data"], "Name": img["name"]} for img in args["images"]]
+    images = []
+    for img in args["images"]:
+        path, data = img.get("file_path"), img.get("image_data")
+        if bool(path) == bool(data):
+            raise ValueError(f"Image '{img['name']}': pass exactly one of file_path / image_data")
+        images.append({"ImageData": _read_image_b64(path) if path else data, "Name": img["name"]})
     data = await _api(client, "adimages", "add", {"AdImages": images})
     return _result(data.get("result", data))
 

@@ -321,6 +321,46 @@ try:
     check("keywords get requests all autotargeting brand options",
           autotargeting_get_params["AutotargetingSettingsBrandOptionsFieldNames"] ==
           ["WithoutBrands", "WithAdvertiserBrand", "WithCompetitorsBrand"])
+
+    import base64
+    import tempfile
+    png = b"\x89PNG\r\n\x1a\n" + os.urandom(64)
+    with tempfile.TemporaryDirectory() as tmp:
+        png_path = os.path.join(tmp, "banner.png")
+        txt_path = os.path.join(tmp, "secrets.txt")
+        big_path = os.path.join(tmp, "big.png")
+        with open(png_path, "wb") as f:
+            f.write(png)
+        with open(txt_path, "wb") as f:
+            f.write(b"not an image")
+        with open(big_path, "wb") as f:
+            f.write(b"\x89PNG\r\n\x1a\n" + b"\0" * server._IMAGE_MAX_BYTES)
+
+        asyncio.run(server._handle_ad_images_add(None, {"images": [
+            {"name": "from-file", "file_path": png_path},
+            {"name": "from-b64", "image_data": "QUJD"},
+        ]}))
+        sent = captured_api_calls[-1][2]["AdImages"]
+        check("ad images add encodes file_path as base64",
+              sent[0] == {"ImageData": base64.b64encode(png).decode(), "Name": "from-file"})
+        check("ad images add still passes image_data through",
+              sent[1] == {"ImageData": "QUJD", "Name": "from-b64"})
+
+        def add_error(image):
+            calls_before = len(captured_api_calls)
+            try:
+                asyncio.run(server._handle_ad_images_add(None, {"images": [image]}))
+            except ValueError:
+                return len(captured_api_calls) == calls_before  # rejected before any API call
+            return False
+
+        check("ad images add rejects a non-image file", add_error({"name": "x", "file_path": txt_path}))
+        check("ad images add rejects a file over 10 MB", add_error({"name": "x", "file_path": big_path}))
+        check("ad images add rejects a missing file", add_error({"name": "x", "file_path": os.path.join(tmp, "nope.png")}))
+        check("ad images add rejects a directory", add_error({"name": "x", "file_path": tmp}))
+        check("ad images add rejects file_path together with image_data",
+              add_error({"name": "x", "file_path": png_path, "image_data": "QUJD"}))
+        check("ad images add rejects an image without file_path or image_data", add_error({"name": "x"}))
 finally:
     server._api = original_api
     server._api501 = original_api501

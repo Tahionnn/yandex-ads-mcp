@@ -16,9 +16,15 @@
 
 <!-- Известная работа на ближайшее время, ещё не детализирована. -->
 
+- [ ] ad-images-live: проверить `yd_ad_images_add` с `file_path` на живом кабинете/sandbox — пока только офлайн-тест.
+- [ ] ad-images-confirm-preview: при `YD_CONFIRM` `_confirm_preview` эхом возвращает весь `image_data` — обрезать.
+- [ ] log-eager-dumps: `_api` вызывает `json.dumps` для лога даже при выключенном `YD_LOG_BODIES`.
+
 ## Later
 
 <!-- Признано нужным, но не запланировано. -->
+
+- [ ] ad-images-url: `url` в `yd_ad_images_add` (сервер скачивает сам) — нужна защита от SSRF.
 
 ## Won't do
 

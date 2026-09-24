@@ -7,10 +7,13 @@
 > история живёт в `development-history/`.
 
 **Статус:** стабильный релиз 1.3.0; после него, не выпущено — uv, src-layout, Docker (см. CHANGELOG «Не выпущено»)
-**Последнее обновление:** 2026-09-20
+**Последнее обновление:** 2026-09-24
 
 ## Что сделано
 
+- 2026-09-24: ветка `feat/ad-images-file-path` (не слита) — `yd_ad_images_add` принимает `file_path`,
+  причина тормозов — генерация base64 моделью. Подробности —
+  `development-history/2026-09-24-1200-ad-images-file-path.md`.
 - 2026-09-20: проект переведён на uv (`uv.lock`, `uv_build`), код — в `src/yandex_ads_mcp/`, тест —
   в `tests/`, добавлены рабочие `Dockerfile` и `.dockerignore`, CI на uv. Запуск теперь
   `uv run --project <путь> yandex-ads-mcp` (старый `python server.py` не работает). Подробности —
@@ -58,5 +61,6 @@
 
 ## Следующие шаги
 
+- Ветка `feat/ad-images-file-path`: проверить на живом кабинете/sandbox, затем слить в `master`.
 - Изменения uv/Docker не закоммичены и CI на GitHub не гонялся — проверить после пуша.
 - Пройти оставшиеся пункты `agent_docs/setup-checklist.md` (окружение, хуки, README) и удалить его.
